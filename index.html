@@ -5334,20 +5334,16 @@
   let whNames = [];   // названия складов 1С (менеджеру — для заявки вручную)
   async function loadWarehouses(){
     if(!currentUser) return;
-    const mgr = currentUser.roleKey === "manager";
     // переключатель виден сразу; список складов подтянется, когда ответит сервер
     const bar = document.getElementById("whBar"), sel = document.getElementById("whSelect");
-    if(!mgr){
-      if(!sel.options.length) sel.innerHTML = `<option value="">Все склады</option>`;
-      bar.hidden = false;
-    }
+    if(!sel.options.length) sel.innerHTML = `<option value="">Все склады</option>`;
+    bar.hidden = false;
     if(whLoading || Date.now() - whAt < 120000) return;
     whLoading = true; whAt = Date.now();
     try{
       const r = await api("whStock", {});
       if(!r || !r.ok || !r.warehouses || !r.warehouses.length) return;
       whNames = r.warehouses.map(w => w.name); fillRequestWh();
-      if(mgr) return;
       whData = r;
       const sel = document.getElementById("whSelect");
       if(stockWh && !r.warehouses.some(w => w.name === stockWh)) stockWh = "";

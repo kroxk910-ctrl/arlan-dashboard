@@ -785,6 +785,7 @@
   .role-tag{display:none;}   /* роль возле имени не показываем (права от неё всё равно зависят) */
   .badge.ready{background:var(--accent-dim); color:var(--accent);}
   .badge.cancelled{background:var(--panel-2); color:var(--ink-faint); text-decoration:line-through;}
+  .wh-tag{display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--ink-dim); font-size:12px; white-space:nowrap;}
   .badge-btn .caret{font-size:11px; opacity:.7; margin-left:1px;}
 
   .snapshot-bar{
@@ -2135,6 +2136,7 @@
       <button class="filter-chip" data-reqfilter="Отгружена">Отгружены</button>
       <button class="filter-chip" data-reqfilter="Прямая с завода">С завода</button>
       <button class="filter-chip" data-reqfilter="Отменена">Отменены</button>
+      <button class="filter-chip" data-reqfilter="Пропущена" title="Заявки не с вашего склада">Пропущены</button>
       <button class="filter-chip" data-reqfilter="all">Все</button>
       <div class="toolbar-spacer"></div>
       <span class="row-count" id="requestsRowCount"></span>
@@ -2351,6 +2353,11 @@
       <label id="fldManagerLabel">Менеджер</label>
       <input type="text" id="fldManager" readonly>
       <select id="fldManagerSel" hidden></select>
+    </div>
+
+    <div class="form-field" id="whField" hidden>
+      <label>Склад отгрузки <span class="required">*</span></label>
+      <select id="fldRequestWh"></select>
     </div>
 
     <div class="form-field">
@@ -2595,7 +2602,8 @@
   const ST_NEW = "Новая", ST_PREP = "В подготовке", ST_READY = "Готова к отгрузке",
         ST_SHIPPED = "Отгружена", ST_CANCELLED = "Отменена";
   const ST_DIRECT = "Прямая с завода";   // отгрузка с завода клиенту мимо склада — остаток не трогает
-  const ALL_STATUSES = [ST_NEW, ST_PREP, ST_READY, ST_SHIPPED, ST_CANCELLED, ST_DIRECT];
+  const ST_SKIPPED = "Пропущена";   // склад: заявка не с его склада — не обрабатывает, остаток не держит
+  const ALL_STATUSES = [ST_NEW, ST_PREP, ST_READY, ST_SHIPPED, ST_CANCELLED, ST_DIRECT, ST_SKIPPED];
   const TYPE_FACTORY = "С завода";
   const HOLD_STATUSES = [ST_NEW, ST_PREP, ST_READY];
 
@@ -2813,7 +2821,7 @@
         comment:(r[6]||"").trim(), shipDate:(r[7]||"").trim(), changedBy:(r[8]||"").trim(),
         realized:(r[9]||"").trim(), realizedBy:(r[10]||"").trim(), realizedAt:(r[11]||"").trim(),
         type:(r[12]||"").trim() === TYPE_FACTORY ? TYPE_FACTORY : "Склад",
-        kit:(r[13]||"").trim(), createdAt:(r[14]||"").trim()
+        kit:(r[13]||"").trim(), createdAt:(r[14]||"").trim(), wh:(r[15]||"").trim()
       });
     }
     return out;
@@ -2926,7 +2934,7 @@
   // после отметки — до первой выгрузки позже дня реализации. Обычная отгрузка — до выгрузки позже дня отгрузки.
   // Та же логика, что на сервере: реализация, проведённая раньше даты выгрузки 1С, уже учтена в остатке 1С.
   function countsAgainstStock(r, snap){
-    if(r.status === ST_CANCELLED || r.status === ST_DIRECT) return false;
+    if(r.status === ST_CANCELLED || r.status === ST_DIRECT || r.status === ST_SKIPPED) return false;
     if(r.realized === "Нет" && !r.realizedAt) return true;
     const realKey = r.realized === "Нет" ? eventAtF(r.realizedAt) : eventAtF(r.createdAt || r.date);
     return !realKey || !snap || realKey >= snap;
@@ -2948,6 +2956,7 @@
       case ST_READY: return "ready";
       case ST_SHIPPED: return "done";
       case ST_CANCELLED: return "cancelled";
+      case ST_SKIPPED: return "other";
       case ST_DIRECT: return "stocked";
       default: return "other";
     }
@@ -3249,7 +3258,7 @@
     const shipped = req.status === ST_SHIPPED || req.status === ST_DIRECT;
     if(isWarehouse()){
       const allowed = factory ? [ST_DIRECT, ST_CANCELLED] : ALL_STATUSES.filter(s => s !== ST_DIRECT);
-      return allowed.filter(s => s !== req.status).map(s => ({type:"status", status:s, label:s}))
+      return allowed.filter(s => s !== req.status).map(s => ({type:"status", status:s, label: s === ST_SKIPPED ? "Пропустить (не мой склад)" : (req.status === ST_SKIPPED && s === ST_NEW ? "Вернуть в работу" : s)}))
         .concat(shipped ? [] : [{type:"delete", label:"Удалить заявку"}]);
     }
     if(req.manager === currentUser.name && (req.status === ST_NEW || req.status === ST_DIRECT)){
@@ -3325,8 +3334,10 @@
       let meta = "";
       if(req.status === ST_DIRECT) meta = "мимо склада, остаток не трогает";
       else if(req.status === ST_SHIPPED && req.shipDate) meta = `отгружена ${esc(req.shipDate)}${req.changedBy ? " · " + esc(req.changedBy) : ""}`;
+      else if(req.status === ST_SKIPPED) meta = "пропущена складом" + (req.changedBy ? " · " + esc(req.changedBy) : "");
       else if(req.status !== ST_NEW && req.changedBy) meta = esc(req.changedBy);
-      html += `<tr class="${req.status === ST_CANCELLED ? 'old-row' : ''}">
+      if(req.wh) meta = `<span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span>` + (meta ? " · " + meta : "");
+      html += `<tr class="${req.status === ST_CANCELLED || req.status === ST_SKIPPED ? 'old-row' : ''}">
         <td class="req-id">${reqNo(req)}${canEditReq(req) ? `<button type="button" class="req-edit" data-edit="${req.id}" title="Изменить количество">${IC.pencil}</button>` : ""}</td>
         <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div></td>
         <td><div class="st-line">${badge}${isUnrealized(req) ? `<span class="real-tag"${isLocked(req) ? ` title="${isAdmin() ? "Отгружена без реализации — изменить можно после реализации, отменить вы можете через статус" : "Отгружена без реализации — изменить или удалить можно после реализации"}"` : ""}>без реализации</span>` : ""}</div>${meta ? `<div class="req-meta">${meta}</div>` : ""}${req.realized === "Нет" && req.realizedAt ? `<div class="req-meta">реализация проведена ${esc(req.realizedAt)}${isAutoReal(req) ? ` <span class="auto-tag" title="Отметил сам дашборд по ведомости 1С — проверьте на вкладке «Без реализации»">по 1С</span>` : ""}</div>` : ""}</td>
@@ -3372,7 +3383,7 @@
     document.getElementById("rqStatShipped").textContent = src.filter(r => r.status === ST_SHIPPED && dateKey(r.shipDate) === tk).length;
     document.getElementById("requestsCount").textContent = src.filter(r => HOLD_STATUSES.includes(r.status)).length;
     chipCount('[data-reqfilter="active"]', src.filter(r => HOLD_STATUSES.includes(r.status)).length);
-    [ST_NEW, ST_PREP, ST_READY, ST_SHIPPED, ST_DIRECT, ST_CANCELLED].forEach(st => chipCount(`[data-reqfilter="${st}"]`, src.filter(r => r.status === st).length));
+    [ST_NEW, ST_PREP, ST_READY, ST_SHIPPED, ST_DIRECT, ST_CANCELLED, ST_SKIPPED].forEach(st => chipCount(`[data-reqfilter="${st}"]`, src.filter(r => r.status === st).length));
   }
 
   // ---------- Status menu ----------
@@ -5320,17 +5331,23 @@
 
   // ---------- Склады 1С: переключатель склада вверху раздела «Остатки» ----------
   let whData = null, whLoading = false, whAt = 0, stockWh = "";
+  let whNames = [];   // названия складов 1С (менеджеру — для заявки вручную)
   async function loadWarehouses(){
-    if(!currentUser || currentUser.roleKey === "manager") return;
+    if(!currentUser) return;
+    const mgr = currentUser.roleKey === "manager";
     // переключатель виден сразу; список складов подтянется, когда ответит сервер
     const bar = document.getElementById("whBar"), sel = document.getElementById("whSelect");
-    if(!sel.options.length) sel.innerHTML = `<option value="">Все склады</option>`;
-    bar.hidden = false;
+    if(!mgr){
+      if(!sel.options.length) sel.innerHTML = `<option value="">Все склады</option>`;
+      bar.hidden = false;
+    }
     if(whLoading || Date.now() - whAt < 120000) return;
     whLoading = true; whAt = Date.now();
     try{
       const r = await api("whStock", {});
       if(!r || !r.ok || !r.warehouses || !r.warehouses.length) return;
+      whNames = r.warehouses.map(w => w.name); fillRequestWh();
+      if(mgr) return;
       whData = r;
       const sel = document.getElementById("whSelect");
       if(stockWh && !r.warehouses.some(w => w.name === stockWh)) stockWh = "";
@@ -5811,7 +5828,17 @@
     document.getElementById("fldManagerSel").hidden = !issued;
     document.getElementById("fldManagerLabel").textContent = issued ? "Кому выдали" : "Менеджер";
     document.getElementById("realizedField").hidden = issued;
+    fillRequestWh();
     requestEditor.refresh();
+  }
+  // склад отгрузки — для заявки вручную (реализации 1С склад подставляют сами)
+  function fillRequestWh(){
+    const names = whNames || [], f = document.getElementById("whField"), sel = document.getElementById("fldRequestWh");
+    f.hidden = !(names.length > 1) || isDirectRequest() || isIssued();
+    if(sel.dataset.filled !== names.join("|")){
+      sel.innerHTML = `<option value="">— выберите —</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+      sel.dataset.filled = names.join("|");
+    }
   }
   const submitLabelOf = () => isDirectRequest() ? "Зафиксировать" : isIssued() ? "Записать выдачу" : "Отправить на склад";
   document.querySelectorAll('input[name="source"]').forEach(i => i.addEventListener("change", ()=>{
@@ -5837,6 +5864,7 @@
       const problem = requestEditor.validate();
       if(problem) return problem;
       if(isIssued()){ return document.getElementById("fldManagerSel").value ? null : "Выберите, кому выдали товар"; }
+      if(!document.getElementById("whField").hidden && !document.getElementById("fldRequestWh").value) return "Выберите склад, с которого идёт отгрузка";
       if(!document.querySelector('input[name="realized"]:checked')) return "Укажите, проведена ли реализация в 1С";
       return null;
     },
@@ -5848,6 +5876,7 @@
         direct: isDirectRequest()
       };
       if(isIssued()){ body.issued = true; body.forManager = document.getElementById("fldManagerSel").value; }
+      else if(!document.getElementById("whField").hidden) body.warehouse = document.getElementById("fldRequestWh").value;
       return body;
     },
     instant: {
@@ -5860,7 +5889,7 @@
           code: it.code, codeKey: normCode(it.code), qty: Number(it.qty), status, comment: body.comment,
           shipDate: body.issued ? todayStr() : "", changedBy: body.issued ? me : "",
           realized: body.realized ? "Да" : "Нет", realizedBy: "", realizedAt: "",
-          type: body.direct ? TYPE_FACTORY : "Склад", kit: "", createdAt: now
+          type: body.direct ? TYPE_FACTORY : "Склад", kit: "", createdAt: now, wh: body.warehouse || ""
         }))};
         pendingNew.push(n);
         requestRows = withPending(requestRows.filter(r => !r.tmp)); requests = groupRequests(requestRows); renderAll();

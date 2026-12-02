@@ -542,6 +542,9 @@
   }
   tr.zero-row td.num{color:var(--ink-faint);}
   tr.group-row td{background:var(--panel-2); color:var(--ink-dim); font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:9px 14px;}
+  tr.group-row.group-fold td{cursor:pointer; user-select:none;}
+  tr.group-row.group-fold:hover td{color:var(--ink);}
+  tr.group-row .group-caret{display:inline-block; width:12px; font-size:11px;}
   tr.group-row .group-count{color:var(--ink-faint); font-weight:500; margin-left:6px; letter-spacing:0;}
   tr.low-row td.num.qty{color:var(--wait);}
 
@@ -2722,6 +2725,7 @@
   let pricelistRows = [];
   let availMap = {};       // CODE -> {morning, reserved, shipped, received, available}
 
+  let stockOtherOpen = false;   // группа «Прочее» в остатках свёрнута по умолчанию
   let stockSort = {key:null, dir:1, resettable:true};   // key=null — группами: электросчётчики сверху, модемы выше прочего
 
   // ---------- Порядок остатков по умолчанию: группа товара, внутри — самые продаваемые ----------
@@ -3026,13 +3030,17 @@
     </tr></thead><tbody>`;
 
     let lastGroup = "";
+    // «Прочее» свёрнуто, пока не нажали на заголовок; при поиске или в особых фильтрах раскрыто само
+    const otherFold = grouped && stockFilter === "all" && !(document.getElementById("stockSearch").value || "").trim();
     rows.forEach((r, idx) => {
       if(grouped){
         const g = stockGroupOf(r);
+        const foldable = g === "other" && otherFold;
         if(g !== lastGroup){
           lastGroup = g;
-          html += `<tr class="group-row"><td colspan="4">${esc(STOCK_GROUP_TITLE[g])} <span class="group-count">${rows.filter(x => stockGroupOf(x) === g).length}</span></td></tr>`;
+          html += `<tr class="group-row${foldable ? " group-fold" : ""}"${foldable ? ` data-foldgrp="other" title="Нажмите, чтобы ${stockOtherOpen ? "свернуть" : "раскрыть"}"` : ""}><td colspan="4">${foldable ? `<span class="group-caret">${stockOtherOpen ? "▾" : "▸"}</span> ` : ""}${esc(STOCK_GROUP_TITLE[g])} <span class="group-count">${rows.filter(x => stockGroupOf(x) === g).length}</span></td></tr>`;
         }
+        if(foldable && !stockOtherOpen) return;
       }
       const s = (r.key && availMap[normCode(r.key)]) || {morning:r.qty, reserved:0, shipped:0, received:0, available:r.qty};
       const a = Math.max(0, s.available);
@@ -3071,6 +3079,7 @@
     host.innerHTML = html;
     wireExpandableRows(host);
     wireSort(host, stockSort, renderStock);
+    host.querySelectorAll("[data-foldgrp]").forEach(tr => tr.addEventListener("click", () => { stockOtherOpen = !stockOtherOpen; renderStock(); }));
     host.querySelectorAll("[data-modemsave]").forEach(b => b.addEventListener("click", async e => {
       e.stopPropagation();
       const sel = host.querySelector(`[data-modemfor="${CSS.escape(b.dataset.modemsave)}"]`);

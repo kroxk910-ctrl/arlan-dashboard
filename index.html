@@ -2974,8 +2974,7 @@
     document.getElementById("stockRowCount").classList.toggle("adj-off", adjMode);
     document.getElementById("whNote").textContent = stockWh && adjMode ? "Корректировки и ревизия пока общие по всем складам" : "";
     if(adjMode){ document.getElementById("hiddenPanel").hidden = true; if(stockFilter === "adj") renderAdjustments(); else renderRevision(); return; }
-    document.getElementById("whNote").textContent = stockWh && adjMode ? "Корректировки и ревизия пока общие по всем складам" : "";
-    if(stockWh && whCurrent()){ renderWhTable(); return; }
+    if(stockWh && whCurrent()){ renderStockStats(); renderWhTable(); return; }
     const canHide = isWarehouse();
     const hiddenTotal = stockRows.filter(r => !r.isSection && isHiddenRow(r)).length;
     document.getElementById("stockHiddenChip").hidden = !canHide;
@@ -5344,6 +5343,8 @@
   }
   document.getElementById("whSelect").addEventListener("change", e => {
     stockWh = e.target.value; e.target.classList.toggle("active", !!stockWh);
+    // корректировки и ревизия пока общие: при выборе склада возвращаемся к списку остатков
+    if(stockWh && (stockFilter === "adj" || stockFilter === "rev")){ const c = document.querySelector('[data-stockfilter="all"]'); if(c){ c.click(); return; } }
     renderStockStats(); renderStock();
   });
 

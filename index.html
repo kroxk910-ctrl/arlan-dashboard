@@ -2092,6 +2092,16 @@
         <div class="state-box"><div class="spinner"></div><div class="big">Загружаем остатки…</div></div>
       </div>
     </div>
+    <div id="whBlock" hidden style="margin-top:28px;">
+      <div class="toolbar">
+        <strong style="font-size:16px;">Склады 1С</strong>
+        <select id="whSelect" class="filter-chip" style="padding:6px 10px;"></select>
+        <div class="search-box"><input type="text" id="whSearch" placeholder="Поиск по коду или наименованию…"></div>
+        <div class="toolbar-spacer"></div>
+        <span class="row-count" id="whCount"></span>
+      </div>
+      <div class="table-wrap"><div id="whHost"></div></div>
+    </div>
   </section>
 
   <!-- ============ REQUESTS VIEW ============ -->
@@ -5277,11 +5287,45 @@
     });
   }).observe(document.getElementById("appRoot"), {subtree: true, characterData: true, characterDataOldValue: true, childList: true});
 
+
+  // ---------- Склады 1С: остатки по складам (только просмотр) ----------
+  let whData = null, whLoading = false, whAt = 0;
+  async function loadWarehouses(){
+    if(whLoading || !currentUser || currentUser.roleKey === "manager" || Date.now() - whAt < 120000) return;
+    whLoading = true; whAt = Date.now();
+    try{
+      const r = await api("whStock", {});
+      if(!r || !r.ok || !r.warehouses || !r.warehouses.length) return;
+      const prev = document.getElementById("whSelect").value;
+      whData = r;
+      const sel = document.getElementById("whSelect");
+      sel.innerHTML = r.warehouses.map(w => `<option value="${esc(w.name)}">${esc(w.name)} (${w.items.length})</option>`).join("");
+      if(prev && r.warehouses.some(w => w.name === prev)) sel.value = prev;
+      document.getElementById("whBlock").hidden = false;
+      renderWarehouse();
+    }catch(e){ /* блок необязательный */ }
+    finally{ whLoading = false; }
+  }
+  function renderWarehouse(){
+    if(!whData) return;
+    const name = document.getElementById("whSelect").value;
+    const w = whData.warehouses.find(x => x.name === name) || whData.warehouses[0];
+    const q = document.getElementById("whSearch").value.trim().toLowerCase();
+    const items = w.items.filter(it => !q || (it[0] + " " + it[1]).toLowerCase().includes(q));
+    document.getElementById("whCount").textContent = items.length + " поз." + (whData.updated ? " · 1С на " + whData.updated : "");
+    document.getElementById("whHost").innerHTML = items.length
+      ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">Остаток</th></tr></thead><tbody>${
+          items.map(it => `<tr><td>${esc(it[0]) || "—"}</td><td>${esc(it[1])}</td><td>${esc(it[2])}</td><td style="text-align:right">${fmtNum(it[3])}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="state-box"><div class="big">Ничего не найдено</div></div>`;
+  }
+  document.getElementById("whSelect").addEventListener("change", renderWarehouse);
+  document.getElementById("whSearch").addEventListener("input", renderWarehouse);
+
   function renderAll(){
     prevAvailForFlash = statsReady ? availMap : null;
     availMap = computeAvailability();
     renderSnapshotBar();
-    renderStockStats(); renderStock();
+    renderStockStats(); renderStock(); loadWarehouses();
     renderRequestsStats(); renderRequests();
     renderReceiptsStats(); renderReceipts();
     renderAdjustments();

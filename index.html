@@ -3533,20 +3533,21 @@
   // ---------- Реализации из 1С без заявки (ведомость) ----------
   function renderDocs1c(){
     const host = document.getElementById("docs1cHost");
-    if(!isWarehouse() || !docs1c.length){ host.innerHTML = ""; return; }
+    if(!docs1c.length){ host.innerHTML = ""; return; }
+    const canAct = isWarehouse();
     host.innerHTML = `<div class="docs1c"><div class="docs1c-head">Отгружено по 1С без заявки: ${docs1c.length}
-        <div class="sub">В 1С проведена реализация, а заявки в дашборде нет. Запишите, чья это отгрузка, или укажите заявку, если она есть.</div></div>` +
+        <div class="sub">${canAct ? "В 1С проведена реализация, а заявки в дашборде нет. Запишите, чья это отгрузка, или укажите заявку, если она есть." : "В 1С проведена реализация, а заявки в дашборде нет. Если это ваша отгрузка, сообщите заведующему складом: он запишет её на вас."}</div></div>` +
       docs1c.map((d, i) => {
         const items = d.items.map(it => `<b>${esc(it.code || it.name)}</b> × ${fmtNum(it.qty)}${it.code && it.name ? ` <span class="dash">${esc(it.name)}</span>` : ""}`).join("<br>");
         const cand = String(d.cand || "").split(",").filter(Boolean);
         return `<div class="doc1c"><div class="doc1c-main">
             <div class="doc1c-title">Реализация №${esc(d.short)} от ${esc(d.date)}</div>
             <div class="doc1c-items">${items}</div>
-            ${cand.length ? `<div class="doc1c-cand">Похоже на заявку: ${cand.map(id => `<button type="button" class="adj-btn" data-doclink="${i}" data-id="${esc(id)}">это №${esc(id)}</button>`).join(" ")}</div>` : ""}
-          </div><div class="doc1c-acts">
+            ${canAct && cand.length ? `<div class="doc1c-cand">Похоже на заявку: ${cand.map(id => `<button type="button" class="adj-btn" data-doclink="${i}" data-id="${esc(id)}">это №${esc(id)}</button>`).join(" ")}</div>` : ""}
+          </div>${canAct ? `<div class="doc1c-acts">
             <button type="button" class="ok-btn" data-docship="${i}">Записать отгрузку</button>
             <button type="button" class="adj-btn" data-docskip="${i}" title="Не отгрузка со склада (например, служебная) — убрать из списка">Пропустить</button>
-          </div></div>`;
+          </div>` : ""}</div>`;
       }).join("") + `</div>`;
     host.querySelectorAll("[data-docship]").forEach(b => b.addEventListener("click", () => openDocShip(docs1c[Number(b.dataset.docship)])));
     host.querySelectorAll("[data-doclink]").forEach(b => b.addEventListener("click", () => resolveDocAction(docs1c[Number(b.dataset.doclink)], {id: Number(b.dataset.id)}, b)));

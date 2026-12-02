@@ -2174,19 +2174,21 @@
     <div class="sv-card" id="stockValueCard">
       <div class="sv-head">
         <div>
-          <div class="sv-title">💰 Стоимость склада <span class="sv-sub">по закупочным ценам (кат. A, с НДС) · видят админ, руководитель и снабженец · нажмите на цену в таблице, чтобы вписать свою</span></div>
+          <div class="sv-title">Стоимость товара на складе <span class="sv-sub">по закупочным ценам (кат. A, с НДС) · видят админ, руководитель и снабженец · нажмите на цену в таблице, чтобы вписать свою</span></div>
           <div class="sv-total" id="svTotal">—</div>
           <div class="sv-meta" id="svMeta"></div>
         </div>
         <div class="sv-acts">
           <button type="button" class="adj-btn" id="svRefresh">↻ Пересчитать</button>
-          <button type="button" class="adj-btn" id="svUploadBtn">📄 Загрузить закупочные цены (PDF прайса)</button>
+          <button type="button" class="adj-btn" id="svUploadBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2"/><path d="M9 13h6M9 17h4"/></svg> Загрузить закупочные цены (PDF прайса)</button>
           <input type="file" id="svUploadFile" accept="application/pdf,.pdf" hidden>
         </div>
       </div>
       <div class="sv-status" id="svStatus"></div>
-      <details class="sv-details" id="svItemsBox" hidden><summary id="svItemsSum">По позициям</summary><div class="table-wrap" id="svTable"></div></details>
+      <div class="fn-chips sv-tabs" id="svTabs" role="group" aria-label="Что показать"></div>
       <details class="sv-details" id="svMissBox" hidden><summary id="svMissSum">Без закупочной цены</summary><div class="table-wrap" id="svMiss"></div></details>
+      <details class="sv-details" id="svItemsBox" hidden><summary id="svItemsSum">По позициям</summary><div class="table-wrap" id="svTable"></div></details>
+      <details class="sv-details" id="svHidBox" hidden><summary id="svHidSum">Скрытые</summary><div class="table-wrap" id="svHid"></div></details>
     </div>
     <div class="stats">
       <div class="stat"><div class="stat-label">Продано, шт</div><div class="stat-value accent" id="anStatQty">—</div></div>

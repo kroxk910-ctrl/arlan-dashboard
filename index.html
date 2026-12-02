@@ -3404,7 +3404,7 @@
   // ---------- Server calls ----------
   // Свежие данные, пришедшие вместе с ответом (вход, любое действие) — следующему syncAll не нужен отдельный запрос
   let freshPayload = null;
-  const READ_ACTIONS = ["login", "data", "telegramStatus", "parseSupplierInvoice", "stockValue", "finData", "gasData", "finMargin", "purchasePrices"];
+  const READ_ACTIONS = ["login", "data", "telegramStatus", "parseSupplierInvoice", "stockValue", "finData", "gasData", "finMargin", "purchasePrices", "whStock"];
   // Google иногда сбоит: отдаёт свою HTML-страницу ошибки или теряет тело запроса (тогда отвечает как на простое
   // открытие ссылки — «Сервис работает»). Чтение в таких случаях тихо повторяем; запись — только если запрос
   // точно не дошёл до скрипта (второй случай), иначе сообщаем, чтобы не задвоить.
@@ -5312,7 +5312,12 @@
   // ---------- Склады 1С: переключатель склада вверху раздела «Остатки» ----------
   let whData = null, whLoading = false, whAt = 0, stockWh = "";
   async function loadWarehouses(){
-    if(whLoading || !currentUser || currentUser.roleKey === "manager" || Date.now() - whAt < 120000) return;
+    if(!currentUser || currentUser.roleKey === "manager") return;
+    // переключатель виден сразу; список складов подтянется, когда ответит сервер
+    const bar = document.getElementById("whBar"), sel = document.getElementById("whSelect");
+    if(!sel.options.length) sel.innerHTML = `<option value="">Все склады</option>`;
+    bar.hidden = false;
+    if(whLoading || Date.now() - whAt < 120000) return;
     whLoading = true; whAt = Date.now();
     try{
       const r = await api("whStock", {});
@@ -5322,9 +5327,8 @@
       if(stockWh && !r.warehouses.some(w => w.name === stockWh)) stockWh = "";
       sel.innerHTML = `<option value="">Все склады</option>` + r.warehouses.map(w => `<option value="${esc(w.name)}">${esc(w.name)} (${w.items.length})</option>`).join("");
       sel.value = stockWh; sel.classList.toggle("active", !!stockWh);
-      document.getElementById("whBar").hidden = false;
       if(stockWh){ renderStockStats(); renderStock(); }
-    }catch(e){ /* блок необязательный */ }
+    }catch(e){ whAt = Date.now() - 100000; /* не вышло — повторим через ~20 с */ }
     finally{ whLoading = false; }
   }
   const whCurrent = () => (stockWh && whData) ? whData.warehouses.find(w => w.name === stockWh) || null : null;

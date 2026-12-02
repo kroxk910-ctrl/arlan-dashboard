@@ -796,6 +796,10 @@
   .detail-value.plus{color:var(--ok);}
   .detail-value.minus{color:var(--wait);}
 
+  .wh-bar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 14px;}
+  .wh-bar label{font-weight:600; font-size:15px;}
+  .wh-bar select{padding:8px 14px; border-radius:10px; background:var(--panel); color:var(--ink); border:1px solid var(--line, rgba(255,255,255,.14)); font-size:15px; min-width:220px;}
+  .wh-bar .wh-note{color:var(--ink-dim); font-size:13px;}
   .docs1c{margin:0 0 18px; border:1px solid var(--wait); border-radius:9px; background:var(--panel); overflow:hidden;}
   .docs1c-head{padding:10px 14px; background:var(--wait-bg); color:var(--ink); font-weight:600; font-size:15px;}
   .docs1c-head .sub{font-weight:400; color:var(--ink-dim); font-size:13px;}
@@ -2030,6 +2034,11 @@
 
   <!-- ============ STOCK VIEW ============ -->
   <section class="view active" id="view-stock">
+    <div class="wh-bar" id="whBar" hidden>
+      <label for="whSelect">Склад</label>
+      <select id="whSelect"></select>
+      <span class="wh-note" id="whNote"></span>
+    </div>
     <div class="snapshot-bar" id="snapshotBar"></div>
     <div class="stats" id="stockStats" hidden>
       <div class="stat"><div class="stat-label">Позиций</div><div class="stat-value" id="stStatTotal">—</div></div>
@@ -2091,16 +2100,6 @@
       <div id="stockTableHost">
         <div class="state-box"><div class="spinner"></div><div class="big">Загружаем остатки…</div></div>
       </div>
-    </div>
-    <div id="whBlock" hidden style="margin-top:28px;">
-      <div class="toolbar">
-        <strong style="font-size:16px;">Склады 1С</strong>
-        <select id="whSelect" class="filter-chip" style="padding:6px 10px;"></select>
-        <div class="search-box"><input type="text" id="whSearch" placeholder="Поиск по коду или наименованию…"></div>
-        <div class="toolbar-spacer"></div>
-        <span class="row-count" id="whCount"></span>
-      </div>
-      <div class="table-wrap"><div id="whHost"></div></div>
     </div>
   </section>
 
@@ -2962,7 +2961,10 @@
     ["stockStats", "stockTableWrap"].forEach(id => { const el = document.getElementById(id); if(el) el.classList.toggle("adj-off", adjMode); });
     document.querySelector("#view-stock > .toolbar .search-box").classList.toggle("adj-off", adjMode);
     document.getElementById("stockRowCount").classList.toggle("adj-off", adjMode);
+    document.getElementById("whNote").textContent = stockWh && adjMode ? "Корректировки и ревизия пока общие по всем складам" : "";
     if(adjMode){ document.getElementById("hiddenPanel").hidden = true; if(stockFilter === "adj") renderAdjustments(); else renderRevision(); return; }
+    document.getElementById("whNote").textContent = stockWh && adjMode ? "Корректировки и ревизия пока общие по всем складам" : "";
+    if(stockWh && whCurrent()){ renderWhTable(); return; }
     const canHide = isWarehouse();
     const hiddenTotal = stockRows.filter(r => !r.isSection && isHiddenRow(r)).length;
     document.getElementById("stockHiddenChip").hidden = !canHide;
@@ -3128,6 +3130,14 @@
   }
   let stockSummary = "", receiptsSummary = "";
   function renderStockStats(){
+    if(stockWh && whCurrent()){
+      const w = whCurrent(), tot = w.items.reduce((a, it) => a + it[3], 0);
+      document.getElementById("stStatTotal").textContent = w.items.length;
+      document.getElementById("stStatZero").textContent = 0;
+      document.getElementById("stStatHeld").textContent = "—";
+      document.getElementById("stStatSum").textContent = fmtNum(tot);
+      return;
+    }
     const data = stockRows.filter(r => !r.isSection && !isHiddenRow(r));
     let zero = 0, held = 0, sum = 0;
     data.forEach(r=>{
@@ -5289,38 +5299,42 @@
   }).observe(document.getElementById("appRoot"), {subtree: true, characterData: true, characterDataOldValue: true, childList: true});
 
 
-  // ---------- Склады 1С: остатки по складам (только просмотр) ----------
-  let whData = null, whLoading = false, whAt = 0;
+  // ---------- Склады 1С: переключатель склада вверху раздела «Остатки» ----------
+  let whData = null, whLoading = false, whAt = 0, stockWh = "";
   async function loadWarehouses(){
     if(whLoading || !currentUser || currentUser.roleKey === "manager" || Date.now() - whAt < 120000) return;
     whLoading = true; whAt = Date.now();
     try{
       const r = await api("whStock", {});
       if(!r || !r.ok || !r.warehouses || !r.warehouses.length) return;
-      const prev = document.getElementById("whSelect").value;
       whData = r;
       const sel = document.getElementById("whSelect");
-      sel.innerHTML = r.warehouses.map(w => `<option value="${esc(w.name)}">${esc(w.name)} (${w.items.length})</option>`).join("");
-      if(prev && r.warehouses.some(w => w.name === prev)) sel.value = prev;
-      document.getElementById("whBlock").hidden = false;
-      renderWarehouse();
+      if(stockWh && !r.warehouses.some(w => w.name === stockWh)) stockWh = "";
+      sel.innerHTML = `<option value="">Все склады</option>` + r.warehouses.map(w => `<option value="${esc(w.name)}">${esc(w.name)} (${w.items.length})</option>`).join("");
+      sel.value = stockWh;
+      document.getElementById("whBar").hidden = false;
+      if(stockWh){ renderStockStats(); renderStock(); }
     }catch(e){ /* блок необязательный */ }
     finally{ whLoading = false; }
   }
-  function renderWarehouse(){
-    if(!whData) return;
-    const name = document.getElementById("whSelect").value;
-    const w = whData.warehouses.find(x => x.name === name) || whData.warehouses[0];
-    const q = document.getElementById("whSearch").value.trim().toLowerCase();
-    const items = w.items.filter(it => !q || (it[0] + " " + it[1]).toLowerCase().includes(q));
-    document.getElementById("whCount").textContent = items.length + " поз." + (whData.updated ? " · 1С на " + whData.updated : "");
-    document.getElementById("whHost").innerHTML = items.length
-      ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">Остаток</th></tr></thead><tbody>${
-          items.map(it => `<tr><td>${esc(it[0]) || "—"}</td><td>${esc(it[1])}</td><td>${esc(it[2])}</td><td style="text-align:right">${fmtNum(it[3])}</td></tr>`).join("")}</tbody></table>`
+  const whCurrent = () => (stockWh && whData) ? whData.warehouses.find(w => w.name === stockWh) || null : null;
+  function renderWhTable(){
+    const w = whCurrent(), host = document.getElementById("stockTableHost");
+    document.getElementById("hiddenPanel").hidden = true;
+    const term = (document.getElementById("stockSearch").value || "").trim().toLowerCase();
+    let items = w.items.filter(it => !term || sfold(it[0]).includes(sfold(term)) || sfold(it[1]).includes(sfold(term)));
+    if(stockFilter === "zero") items = [];
+    if(stockFilter === "low") items = items.filter(it => it[3] > 0 && it[3] < 10);
+    document.getElementById("stockRowCount").textContent = items.length + " поз." + (whData.updated ? " · 1С на " + whData.updated : "");
+    host.innerHTML = items.length
+      ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">На складе</th></tr></thead><tbody>${
+          items.map(it => `<tr><td class="code">${esc(it[0]) || "—"}</td><td class="name">${esc(it[1])}</td><td>${esc(it[2])}</td><td class="num">${fmtNum(it[3])}</td></tr>`).join("")}</tbody></table>`
       : `<div class="state-box"><div class="big">Ничего не найдено</div></div>`;
   }
-  document.getElementById("whSelect").addEventListener("change", renderWarehouse);
-  document.getElementById("whSearch").addEventListener("input", renderWarehouse);
+  document.getElementById("whSelect").addEventListener("change", e => {
+    stockWh = e.target.value;
+    renderStockStats(); renderStock();
+  });
 
   function renderAll(){
     prevAvailForFlash = statsReady ? availMap : null;

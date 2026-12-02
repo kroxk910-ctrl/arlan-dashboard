@@ -5336,10 +5336,13 @@
     const w = whCurrent(), host = document.getElementById("stockTableHost");
     document.getElementById("hiddenPanel").hidden = true;
     const term = (document.getElementById("stockSearch").value || "").trim().toLowerCase();
-    let items = w.items.filter(it => !term || sfold(it[0]).includes(sfold(term)) || sfold(it[1]).includes(sfold(term)));
+    // скрытые («не на продажу») позиции в разрезе склада тоже не показываем
+    const isHid = it => hiddenKeys.has(normCode((it[0] || "").trim() || (it[1] || "").trim()));
+    const hidN = w.items.filter(isHid).length;
+    let items = w.items.filter(it => !isHid(it) && (!term || sfold(it[0]).includes(sfold(term)) || sfold(it[1]).includes(sfold(term))));
     if(stockFilter === "zero") items = [];
     if(stockFilter === "low") items = items.filter(it => it[3] > 0 && it[3] < 10);
-    document.getElementById("stockRowCount").textContent = items.length + " поз." + (whData.updated ? " · 1С на " + whData.updated : "");
+    document.getElementById("stockRowCount").textContent = items.length + " поз." + (hidN ? " · скрыто " + hidN : "") + (whData.updated ? " · 1С на " + whData.updated : "");
     host.innerHTML = items.length
       ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">На складе</th></tr></thead><tbody>${
           items.map(it => `<tr><td class="code">${esc(it[0]) || "—"}</td><td class="name">${esc(it[1])}</td><td>${esc(it[2])}</td><td class="num">${fmtNum(it[3])}</td></tr>`).join("")}</tbody></table>`

@@ -796,10 +796,21 @@
   .detail-value.plus{color:var(--ok);}
   .detail-value.minus{color:var(--wait);}
 
-  .wh-bar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 14px;}
-  .wh-bar label{font-weight:600; font-size:15px;}
-  .wh-bar select{padding:8px 14px; border-radius:10px; background:var(--panel); color:var(--ink); border:1px solid var(--line, rgba(255,255,255,.14)); font-size:15px; min-width:220px;}
-  .wh-bar .wh-note{color:var(--ink-dim); font-size:13px;}
+  .wh-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px;}
+  .wh-bar label{font-family:var(--sans); font-size:15px; font-weight:500; color:var(--ink-dim);}
+  .wh-bar select{
+    -webkit-appearance:none; appearance:none; cursor:pointer; outline:none;
+    background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a8f9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+    border:1px solid var(--line); color:var(--ink-dim);
+    font-family:var(--sans); font-size:15px; font-weight:500;
+    padding:8px 34px 8px 13px; border-radius:7px; min-width:200px;
+    transition:all .15s ease;
+  }
+  .wh-bar select:hover{border-color:var(--ink-faint); color:var(--ink);}
+  .wh-bar select:focus{border-color:var(--accent);}
+  .wh-bar select.active{background-color:var(--accent-dim); border-color:var(--accent); color:var(--accent);}
+  .wh-bar select option{background:var(--panel); color:var(--ink);}
+  .wh-bar .wh-note{color:var(--ink-faint); font-size:13px;}
   .docs1c{margin:0 0 18px; border:1px solid var(--wait); border-radius:9px; background:var(--panel); overflow:hidden;}
   .docs1c-head{padding:10px 14px; background:var(--wait-bg); color:var(--ink); font-weight:600; font-size:15px;}
   .docs1c-head .sub{font-weight:400; color:var(--ink-dim); font-size:13px;}
@@ -5311,7 +5322,7 @@
       const sel = document.getElementById("whSelect");
       if(stockWh && !r.warehouses.some(w => w.name === stockWh)) stockWh = "";
       sel.innerHTML = `<option value="">Все склады</option>` + r.warehouses.map(w => `<option value="${esc(w.name)}">${esc(w.name)} (${w.items.length})</option>`).join("");
-      sel.value = stockWh;
+      sel.value = stockWh; sel.classList.toggle("active", !!stockWh);
       document.getElementById("whBar").hidden = false;
       if(stockWh){ renderStockStats(); renderStock(); }
     }catch(e){ /* блок необязательный */ }
@@ -5332,7 +5343,7 @@
       : `<div class="state-box"><div class="big">Ничего не найдено</div></div>`;
   }
   document.getElementById("whSelect").addEventListener("change", e => {
-    stockWh = e.target.value;
+    stockWh = e.target.value; e.target.classList.toggle("active", !!stockWh);
     renderStockStats(); renderStock();
   });
 

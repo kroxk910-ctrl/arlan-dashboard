@@ -3337,6 +3337,7 @@
     let html = `<table><thead><tr>
       <th data-sortkey="id" class="${cls('id')}">№ <span class="arrow">${arrow('id')}</span></th>
       <th>Позиции</th>
+      <th>Склад</th>
       <th data-sortkey="status" class="${cls('status')}">Статус <span class="arrow">${arrow('status')}</span></th>
       <th data-sortkey="manager" class="${cls('manager')}">Менеджер <span class="arrow">${arrow('manager')}</span></th>
       <th>Дата</th>
@@ -3354,10 +3355,10 @@
       else if(req.status === ST_SHIPPED && req.shipDate) meta = `отгружена ${esc(req.shipDate)}${req.changedBy ? " · " + esc(req.changedBy) : ""}`;
       else if(req.status === ST_SKIPPED) meta = "пропущена складом" + (req.changedBy ? " · " + esc(req.changedBy) : "");
       else if(req.status !== ST_NEW && req.changedBy) meta = esc(req.changedBy);
-      if(req.wh) meta = `<span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span>` + (meta ? " · " + meta : "");
       html += `<tr class="${req.status === ST_CANCELLED || req.status === ST_SKIPPED ? 'old-row' : ''}">
         <td class="req-id">${reqNo(req)}${canEditReq(req) ? `<button type="button" class="req-edit" data-edit="${req.id}" title="Изменить количество">${IC.pencil}</button>` : ""}</td>
         <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div></td>
+        <td>${req.wh ? `<span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span>` : `<span class="dash">—</span>`}</td>
         <td><div class="st-line">${badge}${isUnrealized(req) ? `<span class="real-tag"${isLocked(req) ? ` title="${isAdmin() ? "Отгружена без реализации — изменить можно после реализации, отменить вы можете через статус" : "Отгружена без реализации — изменить или удалить можно после реализации"}"` : ""}>без реализации</span>` : ""}</div>${meta ? `<div class="req-meta">${meta}</div>` : ""}${req.realized === "Нет" && req.realizedAt ? `<div class="req-meta">реализация проведена ${esc(req.realizedAt)}${isAutoReal(req) ? ` <span class="auto-tag" title="Отметил сам дашборд по ведомости 1С — проверьте на вкладке «Без реализации»">по 1С</span>` : ""}</div>` : ""}</td>
         <td>${mgrCell(req)}</td>
         <td>${esc(req.date)}</td>
@@ -3712,12 +3713,13 @@
       return;
     }
     let html = `<table><thead><tr>
-      <th>№</th><th>Позиции</th><th>Статус</th><th>Менеджер</th><th>Дата заявки</th><th>Комментарий</th><th></th>
+      <th>№</th><th>Позиции</th><th>Склад</th><th>Статус</th><th>Менеджер</th><th>Дата заявки</th><th>Комментарий</th><th></th>
     </tr></thead><tbody>`;
     rows.forEach(req=>{
       html += `<tr>
         <td class="req-id">${reqNo(req)}${canEditReq(req) ? `<button type="button" class="req-edit" data-edit="${req.id}" title="Изменить количество">${IC.pencil}</button>` : ""}</td>
-        <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div>${req.wh ? `<div class="req-meta"><span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span></div>` : ""}</td>
+        <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div></td>
+        <td>${req.wh ? `<span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span>` : `<span class="dash">—</span>`}</td>
         <td><span class="badge ${statusClass(req.status)}">${esc(req.status)}</span>${(() => {
           if(!(req.status === ST_SHIPPED || req.status === ST_DIRECT) || !req.shipDate) return "";
           const age = Math.max(0, daysBetween(dateKey(req.shipDate), todayKey()));

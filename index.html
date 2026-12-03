@@ -571,6 +571,7 @@
   .detail-grid-4{grid-template-columns:repeat(4,1fr);} .detail-grid-5{grid-template-columns:repeat(5,1fr);}
   .pl-cost{display:flex; flex-direction:column;} .pl-cost .detail-label{color:var(--accent);}
   .pl-cost-btn{align-self:flex-start; font:inherit; font-weight:600; color:var(--ink); background:none; border:0; border-bottom:1px dashed color-mix(in srgb, var(--accent) 60%, transparent); padding:0 0 1px; cursor:pointer;}
+  .pl-price{display:flex; flex-direction:column;} .pl-price-btn{align-self:flex-start; font:inherit; font-weight:600; color:var(--ink); background:none; border:0; border-bottom:1px dashed var(--line, #bbb); padding:0 0 1px; cursor:pointer;} .pl-price-btn.empty{color:var(--accent); font-weight:500;} .pl-price-btn:hover{color:var(--accent);}
   .pl-cost-btn.empty{color:var(--accent); font-weight:500;} .pl-cost-btn:hover{color:var(--accent);}
   .pl-man{font-size:11px; font-weight:500; color:var(--ink-faint); margin-left:4px;}
   .detail-grid > div{display:flex; flex-direction:column; gap:2px;}
@@ -4441,6 +4442,36 @@
     wrap.querySelector(".sv-ok").addEventListener("click", ev => { ev.stopPropagation(); save(); });
     wrap.querySelector(".sv-no").addEventListener("click", ev => { ev.stopPropagation(); cancel(); });
   }, true);
+  document.getElementById("pricelistTableHost").addEventListener("click", e => {
+    const b = e.target.closest(".pl-price-btn"); if(!b) return;
+    e.stopPropagation();
+    const wrap = b.parentNode, d = b.dataset;
+    b.outerHTML = `<span class="sv-edit"><input type="text" inputmode="decimal" class="sv-inp" value="${esc(d.price)}" placeholder="цена, ₸"><button type="button" class="sv-ok" title="Сохранить">${IC.check}</button><button type="button" class="sv-no" title="Отмена">✕</button></span>`;
+    const inp = wrap.querySelector("input"); inp.focus(); inp.select();
+    const reopen = () => {
+      const open = [...document.querySelectorAll("#pricelistTableHost .detail-row")].filter(x => x.style.display !== "none").map(x => x.id);
+      renderPricelist();
+      open.forEach(id => { const x = document.getElementById(id); if(x){ x.style.display = ""; const t = document.querySelector(`[data-target="${id}"] .expand-arrow`); if(t) t.textContent = "▾"; } });
+    };
+    const save = async () => {
+      const raw = inp.value.replace(/[\s\u00a0₸]/g, "").replace(",", ".");
+      const num = raw === "" ? "" : Number(raw);
+      if(raw !== "" && !(num >= 0)){ inp.classList.add("bad"); inp.focus(); return; }
+      wrap.querySelectorAll("input,button").forEach(x => x.disabled = true);
+      try{
+        const res = await api("setPrice", {code: d.code, name: d.name, field: d.field, price: raw});
+        const row = pricelistRows.find(x => x.code === d.code && x.name === d.name);
+        const key = {B:"priceB", C:"priceC", D:"priceD", R:"priceRetail"}[d.field];
+        if(row) row[key] = res.price === "" ? "" : String(res.price);
+        showToast({title: `${d.code || d.name}: ${d.label} ${raw === "" ? "очищена" : fmtNum(num) + " ₸"}`, body: "Сохранено в прайс-листе"});
+      }catch(err){ showToast({title: "Не сохранилось", body: err.message, kind: "warn"}); }
+      reopen();
+    };
+    inp.addEventListener("keydown", ev => { if(ev.key === "Enter"){ ev.preventDefault(); save(); } else if(ev.key === "Escape") reopen(); });
+    inp.addEventListener("click", ev => ev.stopPropagation());
+    wrap.querySelector(".sv-ok").addEventListener("click", ev => { ev.stopPropagation(); save(); });
+    wrap.querySelector(".sv-no").addEventListener("click", ev => { ev.stopPropagation(); reopen(); });
+  }, true);
   function renderPricelistKeepOpen(){ loadPlCost(true); }
   function renderPricelist(){
     const costOn = seesAnalytics();
@@ -4468,7 +4499,11 @@
     </tr></thead><tbody>`;
     rows.forEach((r, idx) => {
       const rid = "price_detail_" + idx;
-      const cell = (l, v) => `<div><span class="detail-label">${l}</span><span class="detail-value">${v ? fmtNum(v) : "—"}</span></div>`;
+      const canEditPrice = seesPrices();
+      const FLD = {"B":"B","C":"C","D":"D","Розница":"R"};
+      const cell = (l, v) => canEditPrice
+        ? `<div class="pl-price"><span class="detail-label">${l}</span><button type="button" class="pl-price-btn${v ? "" : " empty"}" data-field="${FLD[l]}" data-label="${l}" data-code="${esc(r.code)}" data-name="${esc(r.name)}" data-price="${esc(v || "")}" title="Нажмите, чтобы изменить">${v ? fmtNum(v) : "+ цена"}</button></div>`
+        : `<div><span class="detail-label">${l}</span><span class="detail-value">${v ? fmtNum(v) : "—"}</span></div>`;
       html += `<tr class="expandable-row" data-target="${rid}">
         <td class="expand-toggle"><span class="expand-arrow">▸</span></td>
         <td class="code">${esc(r.code)}</td>

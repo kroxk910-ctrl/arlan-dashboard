@@ -3159,11 +3159,15 @@
   let stockSummary = "", receiptsSummary = "";
   function renderStockStats(){
     if(stockWh && whCurrent()){
-      const w = whCurrent(), tot = w.items.reduce((a, it) => a + it[3], 0);
-      document.getElementById("stStatTotal").textContent = w.items.length;
-      document.getElementById("stStatZero").textContent = 0;
+      const w = whCurrent(), vis = w.items.filter(it => !hiddenKeys.has(normCode((it[0] || "").trim() || (it[1] || "").trim()))),
+            tot = vis.reduce((a, it) => a + Math.max(0, it[3]), 0), zero = vis.filter(it => it[3] <= 0).length;
+      document.getElementById("stStatTotal").textContent = vis.length;
+      document.getElementById("stStatZero").textContent = zero;
       document.getElementById("stStatHeld").textContent = "—";
       document.getElementById("stStatSum").textContent = fmtNum(tot);
+      chipCount('[data-stockfilter="all"]', vis.filter(it => it[3] > 0).length);
+      chipCount('[data-stockfilter="zero"]', zero);
+      chipCount('[data-stockfilter="low"]', vis.filter(it => it[3] > 0 && it[3] < 10).length);
       return;
     }
     const data = stockRows.filter(r => !r.isSection && !isHiddenRow(r));
@@ -5362,7 +5366,7 @@
     const isHid = it => hiddenKeys.has(normCode((it[0] || "").trim() || (it[1] || "").trim()));
     const hidN = w.items.filter(isHid).length;
     let items = w.items.filter(it => !isHid(it) && (!term || sfold(it[0]).includes(sfold(term)) || sfold(it[1]).includes(sfold(term))));
-    if(stockFilter === "zero") items = [];
+    if(stockFilter === "zero") items = items.filter(it => it[3] <= 0);
     if(stockFilter === "low") items = items.filter(it => it[3] > 0 && it[3] < 10);
     document.getElementById("stockRowCount").textContent = items.length + " поз." + (hidN ? " · скрыто " + hidN : "") + (whData.updated ? " · 1С на " + whData.updated : "");
     // как в основном списке: группы (электросчётчики → … → модемы → прочее), внутри — популярные сверху, потом по остатку; «Прочее» свёрнуто

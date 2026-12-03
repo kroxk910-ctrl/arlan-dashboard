@@ -885,10 +885,11 @@
   @media (min-width:761px){
     /* ширины столбцов закреплены — таблица заявок всегда по ширине карточки */
     #requestsTableHost table{table-layout:fixed; width:100%;}
-    #requestsTableHost th:nth-child(1){width:11%;} #requestsTableHost th:nth-child(2){width:19%;} #requestsTableHost th:nth-child(3){width:19%;}
-    #requestsTableHost th:nth-child(4){width:13%;} #requestsTableHost th:nth-child(5){width:10%;} #requestsTableHost th:nth-child(6){width:28%;}
+    #requestsTableHost th:nth-child(1){width:9%;} #requestsTableHost th:nth-child(2){width:16%;} #requestsTableHost th:nth-child(3){width:11%;}
+    #requestsTableHost th:nth-child(4){width:14%;} #requestsTableHost th:nth-child(5){width:11%;} #requestsTableHost th:nth-child(6){width:9%;} #requestsTableHost th:nth-child(7){width:30%;}
     #requestsTableHost td{overflow-wrap:anywhere;} #requestsTableHost td:nth-child(2){white-space:normal;}
     #requestsTableHost .mgr-pick{max-width:100%;}
+    #requestsTableHost .wh-tag{white-space:normal; border-radius:10px;}
   }
   #view-requests .table-wrap{overflow-x:auto;}
   .req-item{font-family:var(--mono); font-size:14px; color:var(--accent);}
@@ -1127,18 +1128,19 @@
     /* заявки и «без реализации»: №, менеджер, дата / позиции / статус / комментарий */
     #requestsTableHost tbody tr, #unrealizedTableHost tbody tr{
       grid-template-columns:auto 1fr auto;
-      grid-template-areas:"id mgr date" "items items items" "status status status" "comment comment comment" "act act act";}
-    #requestsTableHost tbody tr:has(.mgr-pick){grid-template-areas:"id . date" "mgr mgr mgr" "items items items" "status status status" "comment comment comment" "act act act";}
+      grid-template-areas:"id mgr date" "items items items" "status . wh" "comment comment comment" "act act act";}
+    #requestsTableHost tbody tr:has(.mgr-pick){grid-template-areas:"id . date" "mgr mgr mgr" "items items items" "status . wh" "comment comment comment" "act act act";}
     #requestsTableHost tbody tr:has(.mgr-pick) .mgr-pick{max-width:100% !important; width:100%; margin:4px 0 2px;}
     #requestsTableHost td:nth-child(1), #unrealizedTableHost td:nth-child(1){grid-area:id; font-size:16px;}
     #requestsTableHost td:nth-child(2), #unrealizedTableHost td:nth-child(2){grid-area:items; padding:4px 0 2px !important;}
-    #requestsTableHost td:nth-child(3), #unrealizedTableHost td:nth-child(3){grid-area:status;}
-    #requestsTableHost td:nth-child(4), #unrealizedTableHost td:nth-child(4){grid-area:mgr; color:var(--ink); font-weight:500; align-self:center;}
-    #requestsTableHost td:nth-child(5), #unrealizedTableHost td:nth-child(5){grid-area:date; font-family:var(--mono); font-size:13px; color:var(--ink-faint); align-self:center;}
-    #requestsTableHost td:nth-child(6), #unrealizedTableHost td:nth-child(6){grid-area:comment; font-size:14px; color:var(--ink-dim);}
-    #requestsTableHost td:nth-child(6):is(:empty), #requestsTableHost td:nth-child(6):only-child{display:none;}
-    #unrealizedTableHost td:nth-child(7){grid-area:act; margin-top:6px;}
-    #unrealizedTableHost td:nth-child(7) .ok-btn{width:100%; padding:11px; font-size:16px;}
+    #requestsTableHost td:nth-child(3), #unrealizedTableHost td:nth-child(3){grid-area:wh; align-self:center; justify-self:end;}
+    #requestsTableHost td:nth-child(4), #unrealizedTableHost td:nth-child(4){grid-area:status;}
+    #requestsTableHost td:nth-child(5), #unrealizedTableHost td:nth-child(5){grid-area:mgr; color:var(--ink); font-weight:500; align-self:center;}
+    #requestsTableHost td:nth-child(6), #unrealizedTableHost td:nth-child(6){grid-area:date; font-family:var(--mono); font-size:13px; color:var(--ink-faint); align-self:center;}
+    #requestsTableHost td:nth-child(7), #unrealizedTableHost td:nth-child(7){grid-area:comment; font-size:14px; color:var(--ink-dim);}
+    #requestsTableHost td:nth-child(7):is(:empty), #requestsTableHost td:nth-child(7):only-child{display:none;}
+    #unrealizedTableHost td:nth-child(8){grid-area:act; margin-top:6px;}
+    #unrealizedTableHost td:nth-child(8) .ok-btn{width:100%; padding:11px; font-size:16px;}
     .req-item{font-size:15px; line-height:1.5;}
     .kit-parts{font-size:14px;}
     .req-meta{white-space:normal;}

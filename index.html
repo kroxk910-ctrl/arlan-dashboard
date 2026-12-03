@@ -2833,7 +2833,7 @@
       if(!map.has(r.id)){
         map.set(r.id, {id:r.id, date:r.date, manager:r.manager, status:r.status, comment:r.comment,
                        shipDate:r.shipDate, changedBy:r.changedBy, realized:r.realized,
-                       realizedBy:r.realizedBy, realizedAt:r.realizedAt, type:r.type, tmp:r.tmp, items:[]});
+                       realizedBy:r.realizedBy, realizedAt:r.realizedAt, type:r.type, tmp:r.tmp, wh:r.wh || "", items:[]});
       }
       map.get(r.id).items.push({code:r.code, codeKey:r.codeKey, qty:r.qty, kit:r.kit});
     });

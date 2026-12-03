@@ -3251,7 +3251,7 @@
 
   // За какие склады отвечает сотрудник склада: часть имени сотрудника → части названий складов.
   // Чужие склады у него скрыты (можно временно показать). У остальных (админ, снабжение, менеджеры) фильтра нет.
-  const WH_OWNERS = {"тилек": ["основной"], "арман": ["магазин"], "алия": ["торг"], "молдир": ["газ"]};
+  const WH_OWNERS = {"тилек": ["основной"], "арман": ["магазин"], "алия": ["торг"], "молдир": ["газ"], "мөлдір": ["газ"]};
   // Бейдж склада: короткое имя («Склад Магазин» → «Магазин») и свой оттенок на каждый склад
   const whShort = n => String(n || "").replace(/^склад\s+/i, "").replace(/\s+склад$/i, "").trim() || String(n || "");
   const whHue = n => { let h = 0; const t = whShort(n).toLowerCase(); for(let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 360; return h; };
@@ -3302,7 +3302,7 @@
   function mgrCell(req){
     if(req.manager) return esc(req.manager);
     if(!isWarehouse() || req.tmp) return `<span class="dash">не выбран</span>`;
-    const ppl = peopleList.slice().sort((a, b) => (a.role === "Менеджер" ? 0 : 1) - (b.role === "Менеджер" ? 0 : 1) || a.name.localeCompare(b.name, "ru"));
+    const ppl = peopleList.filter(p => !/админ/i.test(p.role)).sort((a, b) => (a.role === "Менеджер" ? 0 : 1) - (b.role === "Менеджер" ? 0 : 1) || a.name.localeCompare(b.name, "ru"));
     return `<select class="mgr-pick" data-setmgr="${req.id}" aria-label="Менеджер заявки №${req.id}"><option value="">Менеджер</option>${ppl.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</select>`;
   }
 
@@ -3645,7 +3645,7 @@
     document.getElementById("docShipTitle").textContent = `Реализация №${d.short} от ${d.date}`;
     document.getElementById("docShipItems").innerHTML = d.items.map(it => `<b>${esc(it.code || it.name)}</b> × ${fmtNum(it.qty)}`).join(", ");
     const sel = document.getElementById("docShipManager");
-    const ppl = peopleList.slice().sort((a, b) => (a.role === "Менеджер" ? 0 : 1) - (b.role === "Менеджер" ? 0 : 1) || a.name.localeCompare(b.name, "ru"));
+    const ppl = peopleList.filter(p => !/админ/i.test(p.role)).sort((a, b) => (a.role === "Менеджер" ? 0 : 1) - (b.role === "Менеджер" ? 0 : 1) || a.name.localeCompare(b.name, "ru"));
     sel.innerHTML = `<option value="">— выберите —</option>` + ppl.map(p => `<option value="${esc(p.name)}">${esc(p.name)}${p.role !== "Менеджер" ? " · " + esc(p.role.toLowerCase()) : ""}</option>`).join("");
     document.getElementById("docShipClient").value = ""; document.getElementById("docShipComment").value = "";
     hideMsg(document.getElementById("docShipError")); hideMsg(document.getElementById("docShipSuccess"));

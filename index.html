@@ -3716,7 +3716,7 @@
     rows.forEach(req=>{
       html += `<tr>
         <td class="req-id">${reqNo(req)}${canEditReq(req) ? `<button type="button" class="req-edit" data-edit="${req.id}" title="Изменить количество">${IC.pencil}</button>` : ""}</td>
-        <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div></td>
+        <td><div class="req-items">${req.lines.map(lineHtml).join("")}</div>${req.wh ? `<div class="req-meta"><span class="wh-tag" title="Склад, с которого идёт отгрузка">${esc(req.wh)}</span></div>` : ""}</td>
         <td><span class="badge ${statusClass(req.status)}">${esc(req.status)}</span>${(() => {
           if(!(req.status === ST_SHIPPED || req.status === ST_DIRECT) || !req.shipDate) return "";
           const age = Math.max(0, daysBetween(dateKey(req.shipDate), todayKey()));

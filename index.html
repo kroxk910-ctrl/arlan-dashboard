@@ -5365,10 +5365,25 @@
     if(stockFilter === "zero") items = [];
     if(stockFilter === "low") items = items.filter(it => it[3] > 0 && it[3] < 10);
     document.getElementById("stockRowCount").textContent = items.length + " поз." + (hidN ? " · скрыто " + hidN : "") + (whData.updated ? " · 1С на " + whData.updated : "");
+    // как в основном списке: группы (электросчётчики → … → модемы → прочее), внутри — популярные сверху, потом по остатку; «Прочее» свёрнуто
+    const pop = popularity(), grp = it => stockGroupOf({code: it[0], name: it[1]}), gi = it => STOCK_GROUP_ORDER.indexOf(grp(it)),
+          pk = it => pop[normCode((it[0] || "").trim() || (it[1] || "").trim())] || 0;
+    items = items.slice().sort((a, b) => (gi(a) - gi(b)) || (pk(b) - pk(a)) || (b[3] - a[3]) || String(a[1]).localeCompare(String(b[1]), "ru"));
+    const fold = stockFilter === "all" && !term;
+    let rowsHtml = "", last = "";
+    items.forEach(it => {
+      const g = grp(it), foldable = g === "other" && fold;
+      if(g !== last){
+        last = g;
+        rowsHtml += `<tr class="group-row${foldable ? " group-fold" : ""}"${foldable ? ` data-foldgrp="other" title="Нажмите, чтобы ${stockOtherOpen ? "свернуть" : "раскрыть"}"` : ""}><td colspan="4">${foldable ? `<span class="group-caret">${stockOtherOpen ? "▾" : "▸"}</span> ` : ""}${esc(STOCK_GROUP_TITLE[g])} <span class="group-count">${items.filter(x => grp(x) === g).length}</span></td></tr>`;
+      }
+      if(foldable && !stockOtherOpen) return;
+      rowsHtml += `<tr><td class="code">${esc(it[0]) || "—"}</td><td class="name">${esc(it[1])}</td><td>${esc(it[2])}</td><td class="num">${fmtNum(it[3])}</td></tr>`;
+    });
     host.innerHTML = items.length
-      ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">На складе</th></tr></thead><tbody>${
-          items.map(it => `<tr><td class="code">${esc(it[0]) || "—"}</td><td class="name">${esc(it[1])}</td><td>${esc(it[2])}</td><td class="num">${fmtNum(it[3])}</td></tr>`).join("")}</tbody></table>`
+      ? `<table><thead><tr><th>Код</th><th>Наименование</th><th>Ед.</th><th style="text-align:right">На складе</th></tr></thead><tbody>${rowsHtml}</tbody></table>`
       : `<div class="state-box"><div class="big">Ничего не найдено</div></div>`;
+    host.querySelectorAll("[data-foldgrp]").forEach(tr => tr.addEventListener("click", () => { stockOtherOpen = !stockOtherOpen; renderWhTable(); }));
   }
   document.getElementById("whSelect").addEventListener("change", e => {
     stockWh = e.target.value; e.target.classList.toggle("active", !!stockWh);

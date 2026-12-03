@@ -3245,9 +3245,23 @@
   }
   const linesText = r => (r.lines || r.items).map(it => `${it.kit ? "(компл) " : ""}${it.code} × ${it.qty}`).join(", ");
 
+  // За какие склады отвечает сотрудник склада: часть имени сотрудника → части названий складов.
+  // Чужие склады у него скрыты (можно временно показать). У остальных (админ, снабжение, менеджеры) фильтра нет.
+  const WH_OWNERS = {"тилек": ["основной"], "арман": ["магазин"], "алия": ["торг"], "молдир": ["газ"]};
+  let showForeignWh = false;
+  function myWhKeys(){
+    if(!currentUser || currentUser.roleKey !== "warehouse") return null;
+    const n = String(currentUser.name || "").toLowerCase();
+    const k = Object.keys(WH_OWNERS).find(x => n.includes(x));
+    return k ? WH_OWNERS[k] : null;
+  }
+  const isForeignWh = wh => { const keys = myWhKeys(); if(!keys || !wh) return false; const w = String(wh).toLowerCase(); return !keys.some(k => w.includes(k)); };
+  const foreignHidden = () => !!myWhKeys() && !showForeignWh;
   function visibleRequests(){
     if(!currentUser) return [];
-    return seesAll() ? requests : requests.filter(r => r.manager === currentUser.name);
+    let list = seesAll() ? requests : requests.filter(r => r.manager === currentUser.name);
+    if(foreignHidden()) list = list.filter(r => !isForeignWh(r.wh));
+    return list;
   }
 
   // Отгружено без реализации и реализацию ещё не отметили — заявку менять/удалять нельзя (то же правило на сервере).
@@ -3575,13 +3589,22 @@
   const isUnrealized = r => r.realized === "Нет" && !r.realizedAt && r.status !== ST_CANCELLED;
 
   // ---------- Реализации из 1С без заявки (ведомость) ----------
+  function bindForeignToggle(host){
+    const t = host.querySelector("#foreignWhToggle");
+    if(t) t.addEventListener("click", e => { e.preventDefault(); showForeignWh = !showForeignWh; renderUnrealized(); if(typeof renderRequests === "function") renderRequests(); });
+  }
   function renderDocs1c(){
     const host = document.getElementById("docs1cHost");
-    if(!docs1c.length){ host.innerHTML = ""; return; }
+    const all = docs1c, list = foreignHidden() ? all.filter(d => !isForeignWh(d.wh)) : all;
+    const nHid = all.length - list.length;
+    const nHidReq = requests.filter(r => isForeignWh(r.wh)).length;
+    const hidNote = myWhKeys() && (nHid || nHidReq) && (nHid || showForeignWh || nHidReq)
+      ? `<div class="dash" style="margin:0 0 12px;font-size:13px">${showForeignWh ? "Показаны и чужие склады." : `Скрыто с чужих складов: реализаций ${nHid}, заявок ${nHidReq}.`} <a href="#" id="foreignWhToggle">${showForeignWh ? "Скрыть чужие" : "Показать"}</a></div>` : "";
+    if(!list.length){ host.innerHTML = hidNote; bindForeignToggle(host); return; }
     const canAct = isWarehouse();
-    host.innerHTML = `<div class="docs1c"><div class="docs1c-head">Отгружено по 1С без заявки: ${docs1c.length}
+    host.innerHTML = hidNote + `<div class="docs1c"><div class="docs1c-head">Отгружено по 1С без заявки: ${list.length}
         <div class="sub">${canAct ? "В 1С проведена реализация, а заявки в дашборде нет. Запишите, чья это отгрузка, или укажите заявку, если она есть." : "В 1С проведена реализация, а заявки в дашборде нет. Если это ваша отгрузка, сообщите заведующему складом: он запишет её на вас."}</div></div>` +
-      docs1c.map((d, i) => {
+      list.map((d, i) => {
         const items = d.items.map(it => `<b>${esc(it.code || it.name)}</b> × ${fmtNum(it.qty)}${it.code && it.name ? ` <span class="dash">${esc(it.name)}</span>` : ""}`).join("<br>");
         const cand = String(d.cand || "").split(",").filter(Boolean);
         return `<div class="doc1c"><div class="doc1c-main">
@@ -3593,12 +3616,13 @@
             <button type="button" class="adj-btn" data-docskip="${i}" title="Не отгрузка со склада (например, служебная) — убрать из списка">Пропустить</button>
           </div>` : ""}</div>`;
       }).join("") + `</div>`;
-    host.querySelectorAll("[data-docship]").forEach(b => b.addEventListener("click", () => openDocShip(docs1c[Number(b.dataset.docship)])));
-    host.querySelectorAll("[data-doclink]").forEach(b => b.addEventListener("click", () => resolveDocAction(docs1c[Number(b.dataset.doclink)], {id: Number(b.dataset.id)}, b)));
+    host.querySelectorAll("[data-docship]").forEach(b => b.addEventListener("click", () => openDocShip(list[Number(b.dataset.docship)])));
+    host.querySelectorAll("[data-doclink]").forEach(b => b.addEventListener("click", () => resolveDocAction(list[Number(b.dataset.doclink)], {id: Number(b.dataset.id)}, b)));
     host.querySelectorAll("[data-docskip]").forEach(b => b.addEventListener("click", () => {
-      const d = docs1c[Number(b.dataset.docskip)];
+      const d = list[Number(b.dataset.docskip)];
       if(confirm(`Убрать реализацию №${d.short} из списка, не записывая отгрузку?`)) resolveDocAction(d, {skip: true}, b);
     }));
+    bindForeignToggle(host);
   }
   async function resolveDocAction(d, extra, btn){
     btn.disabled = true;
@@ -3667,9 +3691,9 @@
   function renderUnrealized(){
     renderDocs1c();
     renderAutoReal();
-    const source = requests.filter(isUnrealized);
+    const source = requests.filter(isUnrealized).filter(r => !foreignHidden() || !isForeignWh(r.wh));
     const badge = document.getElementById("unrealizedCount");
-    const waiting = source.length + (isWarehouse() ? docs1c.length : 0);
+    const waiting = source.length + (isWarehouse() ? docs1c.filter(d => !foreignHidden() || !isForeignWh(d.wh)).length : 0);
     badge.textContent = waiting;
     badge.classList.toggle("alert", waiting > 0);
 

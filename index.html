@@ -3608,7 +3608,8 @@
         const items = d.items.map(it => `<b>${esc(it.code || it.name)}</b> × ${fmtNum(it.qty)}${it.code && it.name ? ` <span class="dash">${esc(it.name)}</span>` : ""}`).join("<br>");
         const cand = String(d.cand || "").split(",").filter(Boolean);
         return `<div class="doc1c"><div class="doc1c-main">
-            <div class="doc1c-title">Реализация №${esc(d.short)} от ${esc(d.date)}</div>
+            <div class="doc1c-title">Реализация №${esc(d.short)} от ${esc(d.date)}${d.wh ? ` <span class="wh-tag">${esc(d.wh)}</span>` : ""}</div>
+            ${d.client ? `<div class="doc1c-cand">Покупатель: <b>${esc(d.client)}</b></div>` : ""}
             <div class="doc1c-items">${items}</div>
             ${canAct && cand.length ? `<div class="doc1c-cand">Похоже на заявку: ${cand.map(id => `<button type="button" class="adj-btn" data-doclink="${i}" data-id="${esc(id)}">это №${esc(id)}</button>`).join(" ")}</div>` : ""}
           </div>${canAct ? `<div class="doc1c-acts">

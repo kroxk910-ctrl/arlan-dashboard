@@ -889,7 +889,7 @@
     #requestsTableHost table{table-layout:fixed; width:100%;}
     #requestsTableHost th:nth-child(1){width:8%;} #requestsTableHost th:nth-child(2){width:14%;} #requestsTableHost th:nth-child(3){width:10%;}
     #requestsTableHost th:nth-child(4){width:12%;} #requestsTableHost th:nth-child(5){width:17%;} #requestsTableHost th:nth-child(6){width:9%;} #requestsTableHost th:nth-child(7){width:30%;}
-    #requestsTableHost .mgr-pick{min-width:150px;}
+    #requestsTableHost .mgr-pick{min-width:120px;}
     #requestsTableHost td{overflow-wrap:anywhere;} #requestsTableHost td:nth-child(2){white-space:normal;}
     #requestsTableHost .mgr-pick{max-width:100%;}
   }
@@ -3303,7 +3303,7 @@
     if(req.manager) return esc(req.manager);
     if(!isWarehouse() || req.tmp) return `<span class="dash">не выбран</span>`;
     const ppl = peopleList.slice().sort((a, b) => (a.role === "Менеджер" ? 0 : 1) - (b.role === "Менеджер" ? 0 : 1) || a.name.localeCompare(b.name, "ru"));
-    return `<select class="mgr-pick" data-setmgr="${req.id}" aria-label="Менеджер заявки №${req.id}"><option value="">— выберите менеджера —</option>${ppl.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</select>`;
+    return `<select class="mgr-pick" data-setmgr="${req.id}" aria-label="Менеджер заявки №${req.id}"><option value="">Менеджер</option>${ppl.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</select>`;
   }
 
   function renderRequests(){
